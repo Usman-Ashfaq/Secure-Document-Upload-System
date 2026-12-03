@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="AegisVault — zero-trust cryptographic document management with AES-256-GCM envelope encryption." />
+  <meta name="theme-color" content="#090d16" />
   <title>AegisVault — Cryptographic Document Management</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
@@ -36,6 +38,16 @@
     ::-webkit-scrollbar-track { background: #0f172a; }
     ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
     ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid #6366f1; outline-offset: 2px;
+    }
+    .glass-card, .glass { transition: box-shadow .2s ease, border-color .2s ease; }
+    .glass-card:hover { box-shadow: 0 6px 24px rgba(0, 0, 0, .35); border-color: rgba(99, 102, 241, .35); }
+    @keyframes fade-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    #toast-container > div { animation: fade-in .25s ease; }
+    @media (prefers-reduced-motion: reduce) {
+      * { animation: none !important; transition: none !important; }
+    }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
