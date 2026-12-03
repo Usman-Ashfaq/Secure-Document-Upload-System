@@ -69,8 +69,8 @@
 
       <div class="glass rounded-2xl p-6 shadow-2xl">
         <div class="grid grid-cols-2 gap-1 p-1 bg-slate-950/80 rounded-xl border border-slate-800 mb-6">
-          <button id="tab-login" onclick="switchAuthTab('login')" class="py-2 text-sm font-medium rounded-lg bg-indigo-600 text-white shadow transition">Sign In</button>
-          <button id="tab-register" onclick="switchAuthTab('register')" class="py-2 text-sm font-medium rounded-lg text-slate-400 hover:text-white transition">Create Account</button>
+          <button id="tab-login" onclick="switchAuthTab('login')" role="tab" aria-selected="true" class="py-2 text-sm font-medium rounded-lg bg-indigo-600 text-white shadow transition">Sign In</button>
+          <button id="tab-register" onclick="switchAuthTab('register')" role="tab" aria-selected="false" class="py-2 text-sm font-medium rounded-lg text-slate-400 hover:text-white transition">Create Account</button>
         </div>
 
         <form id="auth-form" onsubmit="handleAuth(event)" class="space-y-4">
@@ -575,6 +575,8 @@
         ? 'py-2 text-sm font-medium rounded-lg bg-indigo-600 text-white shadow transition'
         : 'py-2 text-sm font-medium rounded-lg text-slate-400 hover:text-white transition';
       document.getElementById('pw-hint').classList.toggle('hidden', isLogin);
+      document.getElementById('tab-login').setAttribute('aria-selected', String(isLogin));
+      document.getElementById('tab-register').setAttribute('aria-selected', String(!isLogin));
       document.querySelector('#auth-submit span').textContent = isLogin ? 'Unlock Vault' : 'Generate Keys & Register';
     }
 
