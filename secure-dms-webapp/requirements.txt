@@ -1,0 +1,6 @@
+fastapi>=0.110
+uvicorn[standard]>=0.29
+python-multipart>=0.0.9
+cryptography>=42.0
+# only needed for tests/test_api.py (the security scenarios need just the stdlib + cryptography)
+httpx>=0.27

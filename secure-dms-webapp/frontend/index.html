@@ -1,0 +1,1058 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AegisVault — Cryptographic Document Management</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            slate: {
+              850: '#151e2e',
+              900: '#0f172a',
+              950: '#090d16',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #090d16; color: #e2e8f0; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .glass { background: rgba(15, 23, 42, 0.78); backdrop-filter: blur(12px); border: 1px solid rgba(51, 65, 85, 0.55); }
+    .glass-card { background: linear-gradient(145deg, rgba(30, 41, 59, 0.55), rgba(15, 23, 42, 0.85)); border: 1px solid rgba(71, 85, 105, 0.4); }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 max-w-md"></div>
+
+  <!-- AUTH VIEW -->
+  <div id="auth-view" class="min-h-screen flex items-center justify-center p-4 relative overflow-hidden">
+    <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-indigo-900/25 via-slate-950 to-slate-950 pointer-events-none"></div>
+    <div class="w-full max-w-md z-10">
+      <div class="text-center mb-8">
+        <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 text-indigo-400 mb-4 shadow-lg shadow-indigo-500/10">
+          <i data-lucide="shield-check" class="w-7 h-7"></i>
+        </div>
+        <h1 class="text-2xl font-bold tracking-tight text-white">AegisVault DMS</h1>
+        <p class="text-sm text-slate-400 mt-1">Zero-Trust Cryptographic Document Management</p>
+      </div>
+
+      <div class="glass rounded-2xl p-6 shadow-2xl">
+        <div class="grid grid-cols-2 gap-1 p-1 bg-slate-950/80 rounded-xl border border-slate-800 mb-6">
+          <button id="tab-login" onclick="switchAuthTab('login')" class="py-2 text-sm font-medium rounded-lg bg-indigo-600 text-white shadow transition">Sign In</button>
+          <button id="tab-register" onclick="switchAuthTab('register')" class="py-2 text-sm font-medium rounded-lg text-slate-400 hover:text-white transition">Create Account</button>
+        </div>
+
+        <form id="auth-form" onsubmit="handleAuth(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs font-medium uppercase tracking-wider text-slate-400 mb-1.5">Username</label>
+            <div class="relative">
+              <i data-lucide="user" class="w-4 h-4 text-slate-500 absolute left-3.5 top-3"></i>
+              <input id="auth-username" type="text" required minlength="3" maxlength="32" placeholder="e.g. alice"
+                class="w-full bg-slate-950/90 border border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium uppercase tracking-wider text-slate-400 mb-1.5">Password</label>
+            <div class="relative">
+              <i data-lucide="key-round" class="w-4 h-4 text-slate-500 absolute left-3.5 top-3"></i>
+              <input id="auth-password" type="password" required minlength="10" maxlength="256" placeholder="Min. 10 characters"
+                class="w-full bg-slate-950/90 border border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition" />
+            </div>
+            <p id="pw-hint" class="hidden text-xs text-slate-400 mt-1.5 leading-relaxed">
+              Derives your PBKDF2-SHA256 Key-Encryption Key (600k iterations) and generates your RSA-3072 &amp; DSA-2048 keypairs.
+            </p>
+          </div>
+
+          <button id="auth-submit" type="submit"
+            class="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-sm rounded-xl shadow-lg shadow-indigo-600/20 transition flex items-center justify-center gap-2">
+            <span>Unlock Vault</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </button>
+        </form>
+
+        <div class="mt-6 pt-5 border-t border-slate-800/80 grid grid-cols-3 gap-2 text-center">
+          <div class="p-2 rounded-lg bg-slate-950/50">
+            <div class="text-[11px] font-semibold text-emerald-400 mono">AES-256-GCM</div>
+            <div class="text-[10px] text-slate-500">Encrypt-Before-Store</div>
+          </div>
+          <div class="p-2 rounded-lg bg-slate-950/50">
+            <div class="text-[11px] font-semibold text-indigo-400 mono">RSA-3072</div>
+            <div class="text-[10px] text-slate-500">OAEP Key Wrap</div>
+          </div>
+          <div class="p-2 rounded-lg bg-slate-950/50">
+            <div class="text-[11px] font-semibold text-amber-400 mono">DSA-2048</div>
+            <div class="text-[10px] text-slate-500">Signed Audit Chain</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- APP VIEW -->
+  <div id="app-view" class="hidden min-h-screen flex flex-col">
+    <!-- Top Navbar -->
+    <header class="glass sticky top-0 z-30 border-b border-slate-800/80">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
+            <i data-lucide="shield-check" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <span class="font-bold text-white tracking-tight">AegisVault</span>
+            <span class="hidden sm:inline-block ml-2 text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 mono">E2E ENVELOPE CRYPTO</span>
+          </div>
+        </div>
+
+        <nav class="flex items-center gap-1 sm:gap-2">
+          <button onclick="switchPage('vault')" id="nav-vault" class="nav-btn px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-800 text-white flex items-center gap-2">
+            <i data-lucide="folder-lock" class="w-4 h-4 text-indigo-400"></i>
+            <span>Vault</span>
+          </button>
+          <button onclick="switchPage('activity')" id="nav-activity" class="nav-btn px-3 py-1.5 rounded-lg text-sm font-medium text-slate-400 hover:text-white hover:bg-slate-800/60 flex items-center gap-2">
+            <i data-lucide="history" class="w-4 h-4"></i>
+            <span>My Activity</span>
+          </button>
+          <button onclick="switchPage('security')" id="nav-security" class="nav-btn px-3 py-1.5 rounded-lg text-sm font-medium text-slate-400 hover:text-white hover:bg-slate-800/60 flex items-center gap-2">
+            <i data-lucide="key" class="w-4 h-4"></i>
+            <span>Security</span>
+          </button>
+          <button onclick="switchPage('admin')" id="nav-admin" class="hidden nav-btn px-3 py-1.5 rounded-lg text-sm font-medium text-amber-300/90 hover:text-amber-200 hover:bg-amber-500/10 flex items-center gap-2">
+            <i data-lucide="terminal" class="w-4 h-4 text-amber-400"></i>
+            <span>Admin Console</span>
+          </button>
+        </nav>
+
+        <div class="flex items-center gap-3">
+          <div class="hidden md:flex flex-col items-end">
+            <span id="user-badge-name" class="text-xs font-semibold text-white"></span>
+            <span id="user-badge-role" class="text-[10px] uppercase tracking-wider text-indigo-400 mono"></span>
+          </div>
+          <button onclick="handleLogout()" title="Sign out &amp; purge RAM keys" class="p-2 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/20 transition">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+      <!-- PAGE: VAULT -->
+      <section id="page-vault" class="space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-xl font-bold text-white">Encrypted Document Vault</h2>
+            <p class="text-sm text-slate-400">Files and filenames are encrypted with per-document AES-256-GCM keys before storage.</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <button onclick="loadDocuments()" class="px-3.5 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-300 text-sm font-medium border border-slate-700/70 flex items-center gap-2 transition">
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+              <span>Refresh</span>
+            </button>
+            <button onclick="openUploadModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium shadow-lg shadow-indigo-600/20 flex items-center gap-2 transition">
+              <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+              <span>Encrypt &amp; Upload</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Stats Strip -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="glass-card rounded-xl p-4 flex items-center gap-4">
+            <div class="w-10 h-10 rounded-lg bg-indigo-500/10 text-indigo-400 flex items-center justify-center">
+              <i data-lucide="files" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <div id="stat-total-docs" class="text-2xl font-bold text-white">0</div>
+              <div class="text-xs text-slate-400">Accessible Documents</div>
+            </div>
+          </div>
+          <div class="glass-card rounded-xl p-4 flex items-center gap-4">
+            <div class="w-10 h-10 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
+              <i data-lucide="lock" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <div id="stat-owned-docs" class="text-2xl font-bold text-white">0</div>
+              <div class="text-xs text-slate-400">Owned by You</div>
+            </div>
+          </div>
+          <div class="glass-card rounded-xl p-4 flex items-center gap-4">
+            <div class="w-10 h-10 rounded-lg bg-sky-500/10 text-sky-400 flex items-center justify-center">
+              <i data-lucide="users" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <div id="stat-shared-docs" class="text-2xl font-bold text-white">0</div>
+              <div class="text-xs text-slate-400">Shared With You</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Search & Filter -->
+        <div class="flex flex-col sm:flex-row gap-3">
+          <div class="relative flex-1">
+            <i data-lucide="search" class="w-4 h-4 text-slate-500 absolute left-3.5 top-3"></i>
+            <input id="doc-search" oninput="renderDocuments()" type="text" placeholder="Filter by decrypted filename, owner, or UUID..."
+              class="w-full bg-slate-900/90 border border-slate-800 rounded-xl pl-10 pr-4 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+          </div>
+          <select id="doc-role-filter" onchange="renderDocuments()" class="bg-slate-900/90 border border-slate-800 rounded-xl px-4 py-2 text-sm text-slate-300 focus:outline-none focus:border-indigo-500">
+            <option value="all">All Roles</option>
+            <option value="owner">Owner</option>
+            <option value="editor">Editor</option>
+            <option value="viewer">Viewer</option>
+          </select>
+        </div>
+
+        <!-- Documents Table -->
+        <div class="glass rounded-2xl overflow-hidden shadow-xl">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-slate-400 bg-slate-950/50">
+                  <th class="py-3.5 px-5">Document</th>
+                  <th class="py-3.5 px-4">Access Role</th>
+                  <th class="py-3.5 px-4">Owner</th>
+                  <th class="py-3.5 px-4">Ver</th>
+                  <th class="py-3.5 px-4">Ciphertext Size</th>
+                  <th class="py-3.5 px-4">Updated</th>
+                  <th class="py-3.5 px-5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="docs-tbody" class="divide-y divide-slate-800/60 text-sm"></tbody>
+            </table>
+          </div>
+          <div id="docs-empty" class="hidden py-16 text-center">
+            <div class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-slate-800/80 text-slate-400 mb-3">
+              <i data-lucide="folder-open" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-sm font-medium text-slate-200">No encrypted documents found</h3>
+            <p class="text-xs text-slate-500 mt-1">Upload a document to encrypt it with AES-256-GCM and sign it with your DSA key.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAGE: MY ACTIVITY -->
+      <section id="page-activity" class="hidden space-y-6">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-xl font-bold text-white">Personal Security Audit Log</h2>
+            <p class="text-sm text-slate-400">Cryptographically chained records of your authentication, access, and sharing events.</p>
+          </div>
+          <button onclick="loadMyAudit()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm text-slate-200 flex items-center gap-2">
+            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            <span>Refresh</span>
+          </button>
+        </div>
+
+        <div class="glass rounded-2xl overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-slate-400 bg-slate-950/50">
+                  <th class="py-3 px-4">Seq</th>
+                  <th class="py-3 px-4">Timestamp (UTC)</th>
+                  <th class="py-3 px-4">Action</th>
+                  <th class="py-3 px-4">Target</th>
+                  <th class="py-3 px-4">Outcome</th>
+                  <th class="py-3 px-4">Details</th>
+                </tr>
+              </thead>
+              <tbody id="my-audit-tbody" class="divide-y divide-slate-800/60 text-xs mono"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAGE: SECURITY -->
+      <section id="page-security" class="hidden max-w-2xl space-y-6">
+        <div>
+          <h2 class="text-xl font-bold text-white">Cryptographic Identity &amp; Password</h2>
+          <p class="text-sm text-slate-400">Rotate your password and re-wrap your RSA-3072 and DSA-2048 private keys.</p>
+        </div>
+
+        <div class="glass rounded-2xl p-6 space-y-5">
+          <div class="flex items-start gap-3 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-200 text-xs leading-relaxed">
+            <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-400 shrink-0 mt-0.5"></i>
+            <div>
+              <strong>Zero-Knowledge Key Protection:</strong> Changing your password derives a new PBKDF2-SHA256 KEK, re-encrypts your private keys, and immediately revokes all other active sessions. Forgotten passwords cannot be recovered by administrators.
+            </div>
+          </div>
+
+          <form onsubmit="handleChangePassword(event)" class="space-y-4">
+            <div>
+              <label class="block text-xs font-medium uppercase tracking-wider text-slate-400 mb-1.5">Current Password</label>
+              <input id="old-pw" type="password" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium uppercase tracking-wider text-slate-400 mb-1.5">New Password (min. 10 chars)</label>
+              <input id="new-pw" type="password" required minlength="10" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
+            </div>
+            <button type="submit" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium rounded-xl transition">
+              Rotate Password &amp; Re-wrap Keys
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- PAGE: ADMIN CONSOLE -->
+      <section id="page-admin" class="hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-xl font-bold text-white">Security Operations &amp; Audit Console</h2>
+              <span class="text-[11px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 mono">NO CONTENT ACCESS</span>
+            </div>
+            <p class="text-sm text-slate-400">Administrators hold zero document decryption keys; oversight is strictly metadata, integrity, and audit verification.</p>
+          </div>
+          <div class="flex flex-wrap gap-2.5">
+            <button onclick="runAuditVerify()" class="px-3.5 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-xs font-semibold flex items-center gap-2 transition">
+              <i data-lucide="file-check-2" class="w-4 h-4"></i>
+              <span>Verify Audit Hash Chain</span>
+            </button>
+            <button onclick="runIntegrityScan()" class="px-3.5 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 text-xs font-semibold flex items-center gap-2 transition">
+              <i data-lucide="scan-line" class="w-4 h-4"></i>
+              <span>Key-less Ciphertext Scan</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Verification Banner -->
+        <div id="admin-banner" class="hidden rounded-xl p-4 border text-sm"></div>
+
+        <!-- Admin Tabs -->
+        <div class="flex gap-2 border-b border-slate-800 pb-2">
+          <button onclick="switchAdminSub('audit')" id="sub-audit" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-white">System Audit Trail</button>
+          <button onclick="switchAdminSub('users')" id="sub-users" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white">User Accounts</button>
+          <button onclick="switchAdminSub('docs')" id="sub-docs" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white">Encrypted Blobs (Metadata)</button>
+        </div>
+
+        <!-- Sub: System Audit -->
+        <div id="admin-sub-audit" class="space-y-3">
+          <div class="flex flex-wrap gap-2">
+            <input id="flt-actor" placeholder="Filter actor..." class="bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-white" />
+            <input id="flt-action" placeholder="Filter action (e.g. authz.denied)..." class="bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-white" />
+            <select id="flt-outcome" class="bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-300">
+              <option value="">All Outcomes</option>
+              <option value="success">success</option>
+              <option value="denied">denied</option>
+              <option value="failure">failure</option>
+            </select>
+            <button onclick="loadAdminAudit()" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-medium">Apply Filter</button>
+          </div>
+          <div class="glass rounded-2xl overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-800 text-[11px] uppercase text-slate-400 bg-slate-950/50">
+                    <th class="py-3 px-3">Seq</th>
+                    <th class="py-3 px-3">Timestamp</th>
+                    <th class="py-3 px-3">Actor</th>
+                    <th class="py-3 px-3">Action</th>
+                    <th class="py-3 px-3">Target</th>
+                    <th class="py-3 px-3">Outcome</th>
+                    <th class="py-3 px-3">IP</th>
+                    <th class="py-3 px-3">Details</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-audit-tbody" class="divide-y divide-slate-800/60 text-xs mono"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sub: Users -->
+        <div id="admin-sub-users" class="hidden glass rounded-2xl overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-800 text-[11px] uppercase text-slate-400 bg-slate-950/50">
+                  <th class="py-3 px-4">Username</th>
+                  <th class="py-3 px-4">System Role</th>
+                  <th class="py-3 px-4">Status</th>
+                  <th class="py-3 px-4">Failed Attempts</th>
+                  <th class="py-3 px-4">Created</th>
+                  <th class="py-3 px-4 text-right">Control</th>
+                </tr>
+              </thead>
+              <tbody id="admin-users-tbody" class="divide-y divide-slate-800/60 text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Sub: Docs Metadata -->
+        <div id="admin-sub-docs" class="hidden glass rounded-2xl overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-800 text-[11px] uppercase text-slate-400 bg-slate-950/50">
+                  <th class="py-3 px-4">Document UUID (Filename Encrypted)</th>
+                  <th class="py-3 px-4">Owner</th>
+                  <th class="py-3 px-4">Version</th>
+                  <th class="py-3 px-4">Blob Size</th>
+                  <th class="py-3 px-4">Active Grants</th>
+                  <th class="py-3 px-4 text-right">Takedown</th>
+                </tr>
+              </thead>
+              <tbody id="admin-docs-tbody" class="divide-y divide-slate-800/60 text-xs mono"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- MODAL: UPLOAD / NEW VERSION -->
+  <div id="modal-upload" class="hidden fixed inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass rounded-2xl max-w-md w-full p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="upload-modal-title" class="text-lg font-bold text-white">Encrypt &amp; Upload Document</h3>
+        <button onclick="closeModal('modal-upload')" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="handleFileUpload(event)" class="space-y-4">
+        <input type="hidden" id="upload-doc-id" value="" />
+        <div class="border-2 border-dashed border-slate-700 hover:border-indigo-500 rounded-xl p-6 text-center transition">
+          <i data-lucide="file-lock-2" class="w-8 h-8 text-indigo-400 mx-auto mb-2"></i>
+          <input id="upload-file-input" type="file" required class="block w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-600 file:text-white hover:file:bg-indigo-500 cursor-pointer" />
+          <p class="text-[11px] text-slate-500 mt-2">Max 25 MB. Encrypted with fresh 256-bit DEK &amp; signed via DSA-2048.</p>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeModal('modal-upload')" class="px-4 py-2 rounded-xl text-sm text-slate-400 hover:text-white">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium">Encrypt &amp; Store</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: SHARE & GRANTS -->
+  <div id="modal-share" class="hidden fixed inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-5">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-lg font-bold text-white">Cryptographic Access Control</h3>
+          <p id="share-doc-subtitle" class="text-xs text-slate-400 mono truncate max-w-sm"></p>
+        </div>
+        <button onclick="closeModal('modal-share')" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <form onsubmit="handleShare(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 bg-slate-950/60 p-3.5 rounded-xl border border-slate-800">
+        <input type="hidden" id="share-doc-id" />
+        <input id="share-username" type="text" required placeholder="Recipient username" class="sm:col-span-5 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500" />
+        <select id="share-role" class="sm:col-span-3 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-slate-200">
+          <option value="viewer">Viewer</option>
+          <option value="editor">Editor</option>
+        </select>
+        <input id="share-expiry" type="number" step="0.5" min="0.1" placeholder="TTL (hrs)" title="Optional expiration in hours" class="sm:col-span-2 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white" />
+        <button type="submit" class="sm:col-span-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg py-2">Grant</button>
+      </form>
+
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Active Key Grants</span>
+          <label class="flex items-center gap-1.5 text-[11px] text-slate-400 cursor-pointer" title="Re-encrypts document under a brand new DEK upon revocation">
+            <input id="revoke-rotate-check" type="checkbox" checked class="rounded bg-slate-900 border-slate-700 text-indigo-600" />
+            <span>Rotate DEK on revoke</span>
+          </label>
+        </div>
+        <div id="grants-list" class="divide-y divide-slate-800 border border-slate-800 rounded-xl overflow-hidden bg-slate-950/40 max-h-56 overflow-y-auto"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: INTEGRITY REPORT -->
+  <div id="modal-verify" class="hidden fixed inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-white">Cryptographic Verification</h3>
+        <button onclick="closeModal('modal-verify')" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="verify-body" class="space-y-3 text-sm"></div>
+      <div class="flex justify-end">
+        <button onclick="closeModal('modal-verify')" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-medium">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let state = {
+      token: sessionStorage.getItem('dms_token') || null,
+      user: JSON.parse(sessionStorage.getItem('dms_user') || 'null'),
+      authMode: 'login',
+      docs: [],
+    };
+
+    function toast(msg, type = 'info') {
+      const colors = {
+        success: 'border-emerald-500/40 bg-emerald-950/90 text-emerald-200',
+        error: 'border-rose-500/40 bg-rose-950/90 text-rose-200',
+        info: 'border-indigo-500/40 bg-slate-900/95 text-slate-200',
+      };
+      const el = document.createElement('div');
+      el.className = `px-4 py-3 rounded-xl border shadow-xl text-xs font-medium flex items-center gap-2.5 transition-all ${colors[type] || colors.info}`;
+      el.innerHTML = `<span class="flex-1">${escapeHtml(msg)}</span>`;
+      document.getElementById('toast-container').appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 4200);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+    }
+
+    function fmtBytes(b) {
+      if (b < 1024) return b + ' B';
+      if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+      return (b / 1048576).toFixed(2) + ' MB';
+    }
+
+    function fmtTime(ts) {
+      if (!ts) return '—';
+      return new Date(ts * 1000).toLocaleString();
+    }
+
+    async function api(path, opts = {}) {
+      const headers = opts.headers || {};
+      if (state.token) headers['Authorization'] = `Bearer ${state.token}`;
+      if (opts.json) {
+        headers['Content-Type'] = 'application/json';
+        opts.body = JSON.stringify(opts.json);
+      }
+      const res = await fetch(path, { ...opts, headers });
+      if (res.status === 401 && !path.startsWith('/auth/login')) {
+        clearSession();
+        toast('Session expired or invalidated. Please sign in again.', 'error');
+        throw new Error('Unauthorized');
+      }
+      if (opts.raw) {
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ detail: res.statusText }));
+          throw new Error(err.detail || 'Request failed');
+        }
+        return res;
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+      return data;
+    }
+
+    function switchAuthTab(mode) {
+      state.authMode = mode;
+      const isLogin = mode === 'login';
+      document.getElementById('tab-login').className = isLogin
+        ? 'py-2 text-sm font-medium rounded-lg bg-indigo-600 text-white shadow transition'
+        : 'py-2 text-sm font-medium rounded-lg text-slate-400 hover:text-white transition';
+      document.getElementById('tab-register').className = !isLogin
+        ? 'py-2 text-sm font-medium rounded-lg bg-indigo-600 text-white shadow transition'
+        : 'py-2 text-sm font-medium rounded-lg text-slate-400 hover:text-white transition';
+      document.getElementById('pw-hint').classList.toggle('hidden', isLogin);
+      document.querySelector('#auth-submit span').textContent = isLogin ? 'Unlock Vault' : 'Generate Keys & Register';
+    }
+
+    async function handleAuth(e) {
+      e.preventDefault();
+      const username = document.getElementById('auth-username').value.trim();
+      const password = document.getElementById('auth-password').value;
+      const btn = document.getElementById('auth-submit');
+      btn.disabled = true;
+      btn.classList.add('opacity-60');
+      try {
+        if (state.authMode === 'register') {
+          await api('/auth/register', { method: 'POST', json: { username, password } });
+          toast('Account & RSA/DSA keypairs created. Signing in...', 'success');
+        }
+        const data = await api('/auth/login', { method: 'POST', json: { username, password } });
+        state.token = data.access_token;
+        state.user = { username: data.username, role: data.role };
+        sessionStorage.setItem('dms_token', state.token);
+        sessionStorage.setItem('dms_user', JSON.stringify(state.user));
+        document.getElementById('auth-password').value = '';
+        enterApp();
+      } catch (err) {
+        toast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.classList.remove('opacity-60');
+      }
+    }
+
+    function clearSession() {
+      state.token = null;
+      state.user = null;
+      sessionStorage.removeItem('dms_token');
+      sessionStorage.removeItem('dms_user');
+      document.getElementById('app-view').classList.add('hidden');
+      document.getElementById('auth-view').classList.remove('hidden');
+    }
+
+    async function handleLogout() {
+      try { await api('/auth/logout', { method: 'POST' }); } catch (_) {}
+      clearSession();
+      toast('Signed out; private keys cleared from server memory.', 'info');
+    }
+
+    function enterApp() {
+      document.getElementById('auth-view').classList.add('hidden');
+      document.getElementById('app-view').classList.remove('hidden');
+      document.getElementById('user-badge-name').textContent = state.user.username;
+      document.getElementById('user-badge-role').textContent = state.user.role;
+      const isAdmin = state.user.role === 'admin';
+      document.getElementById('nav-admin').classList.toggle('hidden', !isAdmin);
+      switchPage('vault');
+    }
+
+    function switchPage(page) {
+      ['vault', 'activity', 'security', 'admin'].forEach(p => {
+        document.getElementById(`page-${p}`).classList.toggle('hidden', p !== page);
+        const nav = document.getElementById(`nav-${p}`);
+        if (nav) {
+          if (p === page) {
+            nav.classList.add('bg-slate-800', 'text-white');
+            nav.classList.remove('text-slate-400');
+          } else {
+            nav.classList.remove('bg-slate-800', 'text-white');
+            nav.classList.add('text-slate-400');
+          }
+        }
+      });
+      if (page === 'vault') loadDocuments();
+      if (page === 'activity') loadMyAudit();
+      if (page === 'admin') switchAdminSub('audit');
+    }
+
+    async function loadDocuments() {
+      try {
+        state.docs = await api('/documents');
+        document.getElementById('stat-total-docs').textContent = state.docs.length;
+        document.getElementById('stat-owned-docs').textContent = state.docs.filter(d => d.role === 'owner').length;
+        document.getElementById('stat-shared-docs').textContent = state.docs.filter(d => d.role !== 'owner').length;
+        renderDocuments();
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    }
+
+    function renderDocuments() {
+      const q = document.getElementById('doc-search').value.toLowerCase();
+      const roleFlt = document.getElementById('doc-role-filter').value;
+      const filtered = state.docs.filter(d => {
+        if (roleFlt !== 'all' && d.role !== roleFlt) return false;
+        return d.name.toLowerCase().includes(q) || d.owner.toLowerCase().includes(q) || d.id.includes(q);
+      });
+
+      const tbody = document.getElementById('docs-tbody');
+      const empty = document.getElementById('docs-empty');
+      if (!filtered.length) {
+        tbody.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      const roleBadge = {
+        owner: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
+        editor: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+        viewer: 'bg-slate-700/40 text-slate-300 border-slate-600/40',
+      };
+
+      tbody.innerHTML = filtered.map(d => `
+        <tr class="hover:bg-slate-800/35 transition">
+          <td class="py-3.5 px-5">
+            <div class="font-medium text-white flex items-center gap-2">
+              <i data-lucide="file-text" class="w-4 h-4 text-indigo-400 shrink-0"></i>
+              <span>${escapeHtml(d.name)}</span>
+            </div>
+            <div class="text-[11px] text-slate-500 mono mt-0.5">${escapeHtml(d.id)}</div>
+          </td>
+          <td class="py-3.5 px-4">
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium border uppercase mono ${roleBadge[d.role]}">${escapeHtml(d.role)}</span>
+          </td>
+          <td class="py-3.5 px-4 text-slate-300">${escapeHtml(d.owner)}</td>
+          <td class="py-3.5 px-4 mono text-xs text-slate-400">v${d.version}</td>
+          <td class="py-3.5 px-4 mono text-xs text-slate-400">${fmtBytes(d.size_encrypted)}</td>
+          <td class="py-3.5 px-4 text-xs text-slate-400">${fmtTime(d.updated_at)}</td>
+          <td class="py-3.5 px-5 text-right">
+            <div class="inline-flex items-center gap-1.5">
+              <button onclick="downloadDoc('${d.id}', '${escapeHtml(d.name)}')" title="Decrypt &amp; Download" class="p-1.5 rounded-lg bg-slate-800 hover:bg-indigo-600 text-slate-300 hover:text-white transition">
+                <i data-lucide="download" class="w-4 h-4"></i>
+              </button>
+              <button onclick="verifyDoc('${d.id}')" title="Verify SHA-256, DSA Signature &amp; GCM Tag" class="p-1.5 rounded-lg bg-slate-800 hover:bg-emerald-600 text-slate-300 hover:text-white transition">
+                <i data-lucide="shield-check" class="w-4 h-4"></i>
+              </button>
+              ${(d.role === 'owner' || d.role === 'editor') ? `
+                <button onclick="openUploadModal('${d.id}', '${escapeHtml(d.name)}')" title="Upload New Version" class="p-1.5 rounded-lg bg-slate-800 hover:bg-amber-600 text-slate-300 hover:text-white transition">
+                  <i data-lucide="file-up" class="w-4 h-4"></i>
+                </button>` : ''}
+              ${d.role === 'owner' ? `
+                <button onclick="openShareModal('${d.id}', '${escapeHtml(d.name)}')" title="Manage Sharing &amp; Key Wraps" class="p-1.5 rounded-lg bg-slate-800 hover:bg-sky-600 text-slate-300 hover:text-white transition">
+                  <i data-lucide="share-2" class="w-4 h-4"></i>
+                </button>
+                <button onclick="deleteDoc('${d.id}', '${escapeHtml(d.name)}')" title="Crypto-Erase &amp; Delete" class="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white transition">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>` : ''}
+            </div>
+          </td>
+        </tr>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function openUploadModal(docId = '', docName = '') {
+      document.getElementById('upload-doc-id').value = docId;
+      document.getElementById('upload-file-input').value = '';
+      document.getElementById('upload-modal-title').textContent = docId
+        ? `Upload New Version — ${docName}`
+        : 'Encrypt & Upload Document';
+      document.getElementById('modal-upload').classList.remove('hidden');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    async function handleFileUpload(e) {
+      e.preventDefault();
+      const docId = document.getElementById('upload-doc-id').value;
+      const file = document.getElementById('upload-file-input').files[0];
+      if (!file) return;
+      const fd = new FormData();
+      fd.append('file', file);
+      try {
+        if (docId) {
+          const res = await api(`/documents/${docId}`, { method: 'PUT', body: fd });
+          toast(`Updated to v${res.version} (re-signed & encrypted).`, 'success');
+        } else {
+          const res = await api('/documents', { method: 'POST', body: fd });
+          toast(`Encrypted & stored "${res.name}" (${res.id.slice(0, 8)}...).`, 'success');
+        }
+        closeModal('modal-upload');
+        loadDocuments();
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    }
+
+    async function downloadDoc(docId, fallbackName) {
+      try {
+        const res = await api(`/documents/${docId}/download`, { raw: true });
+        const blob = await res.blob();
+        const signer = res.headers.get('X-Signed-By') || 'unknown';
+        const ver = res.headers.get('X-Document-Version') || '?';
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fallbackName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        toast(`Verified & decrypted v${ver} (signed by ${signer}).`, 'success');
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    }
+
+    async function verifyDoc(docId) {
+      try {
+        const rep = await api(`/documents/${docId}/verify`);
+        const badge = ok => ok
+          ? '<span class="text-emerald-400 font-semibold mono">PASS</span>'
+          : '<span class="text-rose-400 font-semibold mono">FAIL</span>';
+        document.getElementById('verify-body').innerHTML = `
+          <div class="p-3.5 rounded-xl border ${rep.intact ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200' : 'bg-rose-500/10 border-rose-500/30 text-rose-200'} font-medium">
+            ${rep.intact ? 'Document integrity verified across all 3 cryptographic layers.' : 'ALERT: Tampering or corruption detected!'}
+          </div>
+          <div class="bg-slate-950/70 rounded-xl p-4 border border-slate-800 space-y-2.5 text-xs">
+            <div class="flex justify-between"><span class="text-slate-400">Document ID</span><span class="mono text-slate-200">${escapeHtml(rep.id)}</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Version / Signer</span><span class="mono text-slate-200">v${rep.version} (${escapeHtml(rep.signed_by || '—')})</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">1. Ciphertext SHA-256</span>${badge(rep.ciphertext_hash_ok)}</div>
+            <div class="flex justify-between"><span class="text-slate-400">2. DSA-2048 Signature</span>${badge(rep.signature_ok)}</div>
+            <div class="flex justify-between"><span class="text-slate-400">3. AES-256-GCM Tag + AAD</span>${badge(rep.gcm_tag_ok)}</div>
+          </div>
+        `;
+        document.getElementById('modal-verify').classList.remove('hidden');
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    }
+
+    async function deleteDoc(docId, name) {
+      if (!confirm(`Permanently delete "${name}" and purge all wrapped DEKs?`)) return;
+      try {
+        await api(`/documents/${docId}`, { method: 'DELETE' });
+        toast('Document crypto-erased and deleted.', 'success');
+        loadDocuments();
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    }
+
+    async function openShareModal(docId, name) {
+      document.getElementById('share-doc-id').value = docId;
+      document.getElementById('share-doc-subtitle').textContent = `${name} (${docId})`;
+      document.getElementById('share-username').value = '';
+      document.getElementById('share-expiry').value = '';
+      document.getElementById('modal-share').classList.remove('hidden');
+      await loadGrants(docId);
+    }
+
+    async function loadGrants(docId) {
+      const box = document.getElementById('grants-list');
+      box.innerHTML = '<div class="p-4 text-xs text-slate-500">Loading wrapped key grants...</div>';
+      try {
+        const grants = await api(`/documents/${docId}/grants`);
+        box.innerHTML = grants.map(g => `
+          <div class="p-3 flex items-center justify-between text-xs">
+            <div>
+              <span class="font-semibold text-white">${escapeHtml(g.username)}</span>
+              <span class="ml-2 px-2 py-0.5 rounded bg-slate-800 text-slate-300 uppercase mono text-[10px]">${escapeHtml(g.role)}</span>
+              ${g.expires_at ? `<div class="text-[10px] text-amber-400 mt-0.5">Expires: ${fmtTime(g.expires_at)}</div>` : ''}
+            </div>
+            ${g.role !== 'owner' ? `
+              <button onclick="handleRevoke('${docId}', '${escapeHtml(g.username)}')" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/30 transition">
+                Revoke
+              </button>` : '<span class="text-[11px] text-slate-500 mono">Owner</span>'}
+          </div>
+        `).join('');
+      } catch (err) {
+        box.innerHTML = `<div class="p-4 text-xs text-rose-400">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    async function handleShare(e) {
+      e.preventDefault();
+      const docId = document.getElementById('share-doc-id').value;
+      const username = document.getElementById('share-username').value.trim();
+      const role = document.getElementById('share-role').value;
+      const expVal = document.getElementById('share-expiry').value;
+      const payload = { username, role };
+      if (expVal) payload.expires_in_hours = parseFloat(expVal);
+      try {
+        await api(`/documents/${docId}/share`, { method: 'POST', json: payload });
+        toast(`DEK wrapped with ${username}'s RSA public key (${role}).`, 'success');
+        document.getElementById('share-username').value = '';
+        await loadGrants(docId);
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    }
+
+    async function handleRevoke(docId, username) {
+      const rotate_key = document.getElementById('revoke-rotate-check').checked;
+      try {
+        const res = await api(`/documents/${docId}/revoke`, { method: 'POST', json: { username, rotate_key } });
+        toast(`Revoked ${username}${res.key_rotated ? ' & rotated DEK' : ''}.`, 'success');
+        await loadGrants(docId);
+        loadDocuments();
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    }
+
+    async function loadMyAudit() {
+      try {
+        const rows = await api('/me/audit?limit=100');
+        document.getElementById('my-audit-tbody').innerHTML = rows.map(r => `
+          <tr class="hover:bg-slate-800/30">
+            <td class="py-2.5 px-4 text-slate-500">#${r.seq}</td>
+            <td class="py-2.5 px-4 text-slate-400">${escapeHtml(r.ts)}</td>
+            <td class="py-2.5 px-4 text-indigo-300">${escapeHtml(r.action)}</td>
+            <td class="py-2.5 px-4 text-slate-400">${escapeHtml(r.target || '—')}</td>
+            <td class="py-2.5 px-4">
+              <span class="${r.outcome === 'success' ? 'text-emerald-400' : 'text-rose-400'}">${escapeHtml(r.outcome)}</span>
+            </td>
+            <td class="py-2.5 px-4 text-slate-400">${escapeHtml(r.details)}</td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    }
+
+    async function handleChangePassword(e) {
+      e.preventDefault();
+      const old_password = document.getElementById('old-pw').value;
+      const new_password = document.getElementById('new-pw').value;
+      try {
+        const res = await api('/auth/change-password', { method: 'POST', json: { old_password, new_password } });
+        document.getElementById('old-pw').value = '';
+        document.getElementById('new-pw').value = '';
+        toast(res.status, 'success');
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    }
+
+    // ADMIN FUNCTIONS
+    function switchAdminSub(sub) {
+      ['audit', 'users', 'docs'].forEach(s => {
+        document.getElementById(`admin-sub-${s}`).classList.toggle('hidden', s !== sub);
+        const btn = document.getElementById(`sub-${s}`);
+        btn.className = s === sub
+          ? 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-white'
+          : 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white';
+      });
+      if (sub === 'audit') loadAdminAudit();
+      if (sub === 'users') loadAdminUsers();
+      if (sub === 'docs') loadAdminDocs();
+    }
+
+    async function loadAdminAudit() {
+      const actor = document.getElementById('flt-actor').value.trim();
+      const action = document.getElementById('flt-action').value.trim();
+      const outcome = document.getElementById('flt-outcome').value;
+      const params = new URLSearchParams({ limit: '150' });
+      if (actor) params.set('actor', actor);
+      if (action) params.set('action', action);
+      if (outcome) params.set('outcome', outcome);
+      try {
+        const rows = await api(`/admin/audit?${params}`);
+        document.getElementById('admin-audit-tbody').innerHTML = rows.map(r => `
+          <tr class="hover:bg-slate-800/30">
+            <td class="py-2 px-3 text-slate-500">#${r.seq}</td>
+            <td class="py-2 px-3 text-slate-400 whitespace-nowrap">${escapeHtml(r.ts)}</td>
+            <td class="py-2 px-3 text-slate-200">${escapeHtml(r.actor || '—')}</td>
+            <td class="py-2 px-3 text-indigo-300">${escapeHtml(r.action)}</td>
+            <td class="py-2 px-3 text-slate-400">${escapeHtml(r.target || '—')}</td>
+            <td class="py-2 px-3"><span class="${r.outcome === 'success' ? 'text-emerald-400' : 'text-rose-400'}">${escapeHtml(r.outcome)}</span></td>
+            <td class="py-2 px-3 text-slate-500">${escapeHtml(r.ip || '—')}</td>
+            <td class="py-2 px-3 text-slate-400">${escapeHtml(r.details)}</td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    }
+
+    async function loadAdminUsers() {
+      try {
+        const users = await api('/admin/users');
+        document.getElementById('admin-users-tbody').innerHTML = users.map(u => `
+          <tr class="hover:bg-slate-800/30">
+            <td class="py-3 px-4 font-medium text-white">${escapeHtml(u.username)}</td>
+            <td class="py-3 px-4 mono text-xs text-indigo-300">${escapeHtml(u.role)}</td>
+            <td class="py-3 px-4">
+              <span class="px-2 py-0.5 rounded text-xs ${u.active ? 'bg-emerald-500/15 text-emerald-300' : 'bg-rose-500/15 text-rose-300'}">
+                ${u.active ? 'Active' : 'Disabled'}
+              </span>
+            </td>
+            <td class="py-3 px-4 mono text-xs text-slate-400">${u.failed_attempts}</td>
+            <td class="py-3 px-4 text-xs text-slate-400">${fmtTime(u.created_at)}</td>
+            <td class="py-3 px-4 text-right">
+              ${u.username !== state.user.username ? `
+                <button onclick="toggleUserActive('${u.id}', ${!u.active})" class="px-3 py-1 rounded-lg text-xs font-medium ${u.active ? 'bg-rose-500/15 text-rose-300 hover:bg-rose-600 hover:text-white' : 'bg-emerald-500/15 text-emerald-300 hover:bg-emerald-600 hover:text-white'} transition">
+                  ${u.active ? 'Disable Account' : 'Enable Account'}
+                </button>` : '<span class="text-xs text-slate-500">Current Session</span>'}
+            </td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    }
+
+    async function toggleUserActive(userId, active) {
+      try {
+        await api(`/admin/users/${userId}/active`, { method: 'POST', json: { active } });
+        toast(`User ${active ? 'enabled' : 'disabled & sessions purged'}.`, 'success');
+        loadAdminUsers();
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    }
+
+    async function loadAdminDocs() {
+      try {
+        const docs = await api('/admin/documents');
+        document.getElementById('admin-docs-tbody').innerHTML = docs.map(d => `
+          <tr class="hover:bg-slate-800/30">
+            <td class="py-3 px-4 text-slate-200">${escapeHtml(d.id)}</td>
+            <td class="py-3 px-4 text-slate-300">${escapeHtml(d.owner)}</td>
+            <td class="py-3 px-4 text-slate-400">v${d.version}</td>
+            <td class="py-3 px-4 text-slate-400">${fmtBytes(d.size)}</td>
+            <td class="py-3 px-4 text-slate-400">${d.grants}</td>
+            <td class="py-3 px-4 text-right">
+              <button onclick="adminDeleteDoc('${d.id}')" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-600 text-rose-300 hover:text-white text-xs transition">
+                Delete Blob
+              </button>
+            </td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    }
+
+    async function adminDeleteDoc(docId) {
+      if (!confirm('Metadata-level takedown: permanently delete this encrypted blob?')) return;
+      try {
+        await api(`/admin/documents/${docId}`, { method: 'DELETE' });
+        toast('Encrypted blob removed.', 'success');
+        loadAdminDocs();
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    }
+
+    async function runAuditVerify() {
+      try {
+        const res = await api('/admin/audit/verify');
+        const banner = document.getElementById('admin-banner');
+        banner.classList.remove('hidden');
+        if (res.ok) {
+          banner.className = 'rounded-xl p-4 border border-emerald-500/30 bg-emerald-500/10 text-emerald-200 text-xs mono';
+          banner.textContent = `AUDIT CHAIN VERIFIED: ${res.entries} entries checked. SHA-256 hash links, DSA-2048 signatures, and external signed anchor are intact.`;
+        } else {
+          banner.className = 'rounded-xl p-4 border border-rose-500/40 bg-rose-500/15 text-rose-200 text-xs mono';
+          banner.textContent = `AUDIT TAMPERING DETECTED: ${JSON.stringify(res.problems)}`;
+        }
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    }
+
+    async function runIntegrityScan() {
+      try {
+        const res = await api('/admin/integrity-scan');
+        const banner = document.getElementById('admin-banner');
+        banner.classList.remove('hidden');
+        if (res.ok) {
+          banner.className = 'rounded-xl p-4 border border-emerald-500/30 bg-emerald-500/10 text-emerald-200 text-xs mono';
+          banner.textContent = `CIPHERTEXT INTEGRITY SCAN PASSED: ${res.scanned} encrypted blobs verified against stored SHA-256 digests.`;
+        } else {
+          banner.className = 'rounded-xl p-4 border border-rose-500/40 bg-rose-500/15 text-rose-200 text-xs mono';
+          banner.textContent = `INTEGRITY VIOLATIONS FOUND: ${JSON.stringify(res.findings)}`;
+        }
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    }
+
+    // Boot
+    lucide.createIcons();
+    if (state.token && state.user) {
+      api('/me').then(u => {
+        state.user = u;
+        enterApp();
+      }).catch(() => clearSession());
+    }
+  </script>
+</body>
+</html>
